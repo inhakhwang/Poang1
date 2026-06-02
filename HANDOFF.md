@@ -260,6 +260,7 @@ Poang1/
 | 2026-06-01 | 수지 (AI) | HANDOFF.md 초안 작성, 프로젝트 기획 | ✅ 완료 |
 | 2026-06-01 | Claude (AI) | MVP 구현: Next.js 셋업, 한 화면 스크롤형 발행 화면, 거래처/이력/설정, 로컬 JSON 저장, 팝빌 목업 연동(발행→국세청 전송확인→거래처 자동저장), 4겹 자동완성, 백업/복원 | ✅ 완료 |
 | 2026-06-02 | Claude (AI) | 비개발자용 실행 런처 추가(바탕화면 아이콘 + 실행/종료 .bat + launch.ps1). 버그 수정: `.next` 존재만 보고 빌드를 건너뛰던 문제 → `BUILD_ID` 기준으로 변경. `.ps1` UTF-8 BOM 통일(한글 깨짐 해결). 포트 번호 단일 출처화(`config/port.txt` + `get-port.ps1`) | ✅ 완료 |
+| 2026-06-02 | Claude (AI) | 작성일자 직접 선택 추가. 팝빌 필수 필드 보강(과세형태·영수/청구 기본값+선택, 공급받는자 대표자명 필수, 발행형태/과금방향/공급받는자구분 고정값, `writeDate`→YYYYMMDD, `mapToPopbill` 필수값 검증). 실무 기능: 발행취소·사업자 휴폐업 조회·메일 재전송·인쇄용 서식 화면(`/print/[id]`) | ✅ 완료 |
 
 ---
 
@@ -301,10 +302,11 @@ npm run build && npm start   # 운영 빌드 실행
 ### 화면 구성
 | 경로 | 화면 | 설명 |
 |------|------|------|
-| `/` | 세금계산서 발행 | 한 화면 스크롤형(①~④) + ⭐템플릿 바로가기 + 자동완성 |
+| `/` | 세금계산서 발행 | 한 화면 스크롤형(①~④) + ⭐템플릿 바로가기 + 자동완성 + 작성일자·과세형태·영수/청구 선택 + 사업자 상태 확인 |
 | `/contacts` | 거래처 | 검색·추가·수정·삭제 (발행 성공 시 자동 등록) |
-| `/history` | 발행 내역 | 국세청 전송 상태 배지 + 승인번호 |
-| `/settings` | 설정 | 공급자 정보 + 데이터 백업/복원 |
+| `/history` | 발행 내역 | 국세청 전송 상태 배지 + 승인번호 + 인쇄·메일 재전송·발행취소 |
+| `/print/[id]` | 인쇄 서식 | A4 전자세금계산서 양식 + 브라우저 인쇄(`window.print`) |
+| `/settings` | 설정 | 공급자 정보(담당자 포함) + 데이터 백업/복원 |
 
 ### "반복 작업 미리 저장 → 한 번에 불러오기" (4겹 자동완성)
 1. **발행 성공 시 거래처 자동 저장** — 국세청 전송 성공(상태 603 + 승인번호) 건만 저장(검증된 거래처)
@@ -314,8 +316,9 @@ npm run build && npm start   # 운영 빌드 실행
 
 ### 팝빌 연동 상태 (중요)
 - 현재 **목업 모드**(`PAYBILL_MODE=mock`, 기본값). 실제 국세청 발행은 일어나지 않음.
-- 코드 구조는 실제 연동과 동일: `src/lib/popbill/index.js` 의 `issueInvoice` / `getInvoiceStatus`.
-- 실연동 전환: `.env.local`에 팝빌 키 입력 + `PAYBILL_MODE=live` + `index.js`의 `live` 분기(TODO 주석) 구현.
+- 코드 구조는 실제 연동과 동일: `src/lib/popbill/index.js` 의 `issueInvoice` / `getInvoiceStatus` / `cancelInvoice` / `checkCorpState`(휴폐업) / `resendInvoice`(메일).
+- **`mapToPopbill(payload, mgtKey)`** 가 팝빌 `registIssue` 필수 필드를 구성·검증한다(작성일 YYYYMMDD, taxType/purposeType/invoiceeType, issueType 정발행, chargeDirection 정과금, detailList 1건, supplyCostTotal/taxTotal/totalAmount). 필수값 누락 시 발행 실패 처리(목업에서도 동작). live 전환 시 이 결과를 그대로 SDK에 넘긴다.
+- 실연동 전환: `.env.local`에 팝빌 키 입력 + `PAYBILL_MODE=live` + `index.js`의 각 `live` 분기(TODO 주석) 구현. 선행조건: 팝빌 회원가입·전자세금계산서용 인증서 등록·포인트 충전.
 - `.env.example` 참고. **API 키는 절대 커밋 금지.**
 
 ### 폴더 구조(실제)
@@ -323,21 +326,23 @@ npm run build && npm start   # 운영 빌드 실행
 src/
 ├── app/
 │   ├── layout.js, globals.css, page.js(발행)
-│   ├── contacts/  history/  settings/   ← 각 화면
-│   └── api/  supplier · contacts · templates · invoices · backup
-├── components/ui/   ← Button, Card, Field, Banner, ConfirmDialog, Loading, Nav (+ ui.css)
+│   ├── contacts/  history/  settings/  print/[id]/   ← 각 화면
+│   └── api/  supplier · contacts · templates · backup · corp-state · invoices(+[id]/cancel · [id]/resend)
+├── components/ui/   ← Button, Card, Field(Select 포함), Banner, ConfirmDialog, Loading, Nav (+ ui.css)
 └── lib/
-    ├── db/   store.js(JSON 파일) · repos.js(저장소 접근)
-    ├── popbill/  index.js(발행/조회) · states.js(상태코드 해석)
+    ├── db/   store.js(JSON 파일) · repos.js(저장소 접근, getInvoice 포함)
+    ├── popbill/  index.js(발행/조회/취소/휴폐업/재전송 · mapToPopbill) · states.js(상태코드 해석)
     ├── utils/format.js  · client.js(fetch 헬퍼)
 data/   ← supplier/contacts/templates/invoices.json (런타임 생성, Git 제외)
 ```
 
 ### 다음 작업 후보
-- F1.2 사업자번호 **자동 조회**(상호/대표 자동 채움) — 팝빌 휴폐업·상태조회 API 또는 국세청 API 연동
+- F1.2 사업자번호 **자동 조회**(상호/대표 자동 채움) — 현재 휴폐업 상태 조회만 있음. 상태조회 API로 상호·대표 자동 채움까지 확장
+- **수정세금계산서**(기재착오·공급가액변동·계약해제 등 6사유) — 이번엔 발행취소만 구현
+- **다품목**(detailList 여러 건 + 수량/단가/규격) — 현재 단일 품목
 - F3.1 발행 내역 **날짜/거래처 필터**
-- 실제 **팝빌 live 연동** + 샌드박스 테스트
-- 인쇄/PDF 출력, 발행 사실 이메일 통보
+- 실제 **팝빌 live 연동** + 샌드박스 테스트(`mapToPopbill` 결과를 SDK에 연결)
+- 영세율/면세 거래 상세 처리, 발행 사실 문자(SMS) 통보
 
 ---
 

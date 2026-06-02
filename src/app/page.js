@@ -7,7 +7,7 @@ import Button from "@/components/ui/Button";
 import Banner from "@/components/ui/Banner";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import Loading from "@/components/ui/Loading";
-import { Field, TextInput, TextArea } from "@/components/ui/Field";
+import { Field, TextInput, TextArea, Select } from "@/components/ui/Field";
 import { api } from "@/lib/client";
 import {
   formatMoney,
@@ -40,7 +40,12 @@ export default function IssuePage() {
   const [itemName, setItemName] = useState("");
   const [amount, setAmount] = useState(""); // 공급가액(숫자 문자열)
   const [writeDate, setWriteDate] = useState("");
+  const [today, setToday] = useState(""); // 미래 날짜 차단용 상한(오늘)
+  const [taxType, setTaxType] = useState("과세"); // 과세 | 영세 | 면세
+  const [purposeType, setPurposeType] = useState("청구"); // 영수 | 청구
   const [memo, setMemo] = useState("");
+  const [corpState, setCorpState] = useState(null); // 사업자 휴폐업 조회 결과
+  const [corpChecking, setCorpChecking] = useState(false);
 
   const [errors, setErrors] = useState({});
   const [showConfirm, setShowConfirm] = useState(false);
@@ -49,7 +54,9 @@ export default function IssuePage() {
 
   // 초기 로딩
   useEffect(() => {
-    setWriteDate(toDateString(new Date()));
+    const t = toDateString(new Date());
+    setWriteDate(t);
+    setToday(t);
     Promise.all([
       api.get("/api/supplier"),
       api.get("/api/contacts"),
@@ -64,8 +71,8 @@ export default function IssuePage() {
   }, []);
 
   const supplyAmount = parseInt(amount || "0", 10);
-  const vat = calcVat(supplyAmount);
-  const total = calcTotal(supplyAmount);
+  const vat = calcVat(supplyAmount, taxType);
+  const total = calcTotal(supplyAmount, taxType);
 
   // ── 2겹: 입력 중 거래처 추천 ──
   const suggestions = useMemo(() => {
@@ -93,6 +100,7 @@ export default function IssuePage() {
       email: c.email || "",
     });
     setSelectedContactId(c.id);
+    setCorpState(null);
     // 3겹: 평소 거래(마지막 품목/금액) 자동 제안
     if (c.lastItem && !itemName) setItemName(c.lastItem);
     if (c.lastSupplyAmount && !amount) setAmount(String(c.lastSupplyAmount));
@@ -106,6 +114,7 @@ export default function IssuePage() {
     setItemName(t.itemName || "");
     setAmount(t.supplyAmount ? String(t.supplyAmount) : "");
     setMemo(t.memo || "");
+    setCorpState(null);
     setErrors({});
     if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" });
   }
@@ -114,6 +123,26 @@ export default function IssuePage() {
     setBuyer((b) => ({ ...b, [field]: value }));
     // 직접 수정하면 추천이 다시 뜨도록 선택 해제
     if (field === "corpName" || field === "corpNum") setSelectedContactId(null);
+    // 사업자번호가 바뀌면 휴폐업 조회 결과는 무효화
+    if (field === "corpNum") setCorpState(null);
+  }
+
+  // 공급받는자 사업자 휴·폐업 상태 조회
+  async function checkCorp() {
+    const num = digitsOnly(buyer.corpNum);
+    if (num.length !== 10) {
+      setCorpState({ success: false, state: "확인불가", message: "사업자등록번호 10자리를 먼저 입력해 주세요." });
+      return;
+    }
+    setCorpChecking(true);
+    try {
+      const res = await api.get(`/api/corp-state?corpNum=${num}`);
+      setCorpState(res);
+    } catch {
+      setCorpState({ success: false, state: "확인불가", message: "조회에 실패했습니다." });
+    } finally {
+      setCorpChecking(false);
+    }
   }
 
   function resetForm() {
@@ -123,6 +152,9 @@ export default function IssuePage() {
     setAmount("");
     setMemo("");
     setWriteDate(toDateString(new Date()));
+    setTaxType("과세");
+    setPurposeType("청구");
+    setCorpState(null);
     setErrors({});
     setResult(null);
   }
@@ -132,9 +164,13 @@ export default function IssuePage() {
     if (!buyer.corpName.trim()) e.corpName = "공급받는 자의 상호를 입력해 주세요.";
     if (!isValidBizNo(buyer.corpNum))
       e.corpNum = "사업자등록번호 10자리를 정확히 입력해 주세요.";
+    if (!buyer.ceoName.trim()) e.ceoName = "공급받는 자의 대표자명을 입력해 주세요.";
     if (!isValidEmail(buyer.email)) e.email = "이메일 형식을 다시 확인해 주세요.";
     if (!itemName.trim()) e.itemName = "품목을 입력해 주세요.";
     if (supplyAmount <= 0) e.amount = "공급가액을 입력해 주세요.";
+    if (!writeDate) e.writeDate = "작성일자를 선택해 주세요.";
+    else if (today && writeDate > today)
+      e.writeDate = "작성일자는 오늘보다 미래일 수 없습니다.";
     setErrors(e);
     return Object.keys(e).length === 0;
   }
@@ -154,6 +190,8 @@ export default function IssuePage() {
         items: [{ name: itemName, supplyAmount, vat }],
         supplyAmount,
         writeDate,
+        taxType,
+        purposeType,
         memo,
       });
       setResult(res);
@@ -336,11 +374,40 @@ export default function IssuePage() {
           onChange={(e) => updateBuyer("corpNum", digitsOnly(e.target.value).slice(0, 10))}
           error={errors.corpNum}
         />
+
+        {/* 사업자 휴·폐업 상태 확인 */}
+        <div className="row-gap" style={{ alignItems: "center", marginBottom: "var(--space-lg)" }}>
+          <Button variant="ghost" onClick={checkCorp} disabled={corpChecking}>
+            {corpChecking ? "확인 중..." : "🔎 사업자 상태 확인"}
+          </Button>
+          {corpState && (
+            <span
+              className={`badge ${
+                corpState.state === "정상"
+                  ? "badge-success"
+                  : corpState.state === "확인불가"
+                  ? "badge-pending"
+                  : "badge-fail"
+              }`}
+            >
+              {corpState.state === "정상"
+                ? "✅ 정상 사업자"
+                : corpState.state === "휴업"
+                ? "⏸️ 휴업 상태"
+                : corpState.state === "폐업"
+                ? "⚠️ 폐업 상태"
+                : `ℹ️ ${corpState.message || "확인 불가"}`}
+            </span>
+          )}
+        </div>
+
         <TextInput
           label="대표자명"
+          required
           placeholder="예) 홍길동"
           value={buyer.ceoName}
           onChange={(e) => updateBuyer("ceoName", e.target.value)}
+          error={errors.ceoName}
         />
         <TextInput
           label="이메일 (발행 사실 통보용, 선택)"
@@ -354,6 +421,30 @@ export default function IssuePage() {
 
       {/* ③ 품목 / 금액 */}
       <Card step="③" title="품목과 금액">
+        <TextInput
+          label="작성일자 (공급한 날짜)"
+          required
+          type="date"
+          value={writeDate}
+          max={today || undefined}
+          onChange={(e) => setWriteDate(e.target.value)}
+          error={errors.writeDate}
+          help="실제로 물건·서비스를 공급한 날짜입니다. 기본은 오늘이며, 필요하면 지난 날짜로 바꿀 수 있습니다."
+        />
+        <Select
+          label="과세 형태"
+          value={taxType}
+          onChange={(e) => setTaxType(e.target.value)}
+          options={["과세", "영세", "면세"]}
+          help="보통은 '과세'입니다. 영세·면세는 세액이 0원으로 계산됩니다."
+        />
+        <Select
+          label="영수 / 청구"
+          value={purposeType}
+          onChange={(e) => setPurposeType(e.target.value)}
+          options={["청구", "영수"]}
+          help="대금을 이미 받았으면 '영수', 앞으로 받을 거면 '청구'입니다."
+        />
         <TextInput
           label="품목 (무엇을 공급했나요)"
           required
@@ -371,10 +462,12 @@ export default function IssuePage() {
           value={amount ? formatMoney(amount) : ""}
           onChange={(e) => setAmount(digitsOnly(e.target.value))}
           error={errors.amount}
-          help="세액(10%)과 합계는 자동으로 계산됩니다."
+          help="세액과 합계는 과세 형태에 따라 자동으로 계산됩니다."
         />
         <div className="summary-row">
-          <span className="summary-label">세액 (10% 자동 계산)</span>
+          <span className="summary-label">
+            세액 ({taxType === "과세" ? "10% 자동 계산" : `${taxType} · 0원`})
+          </span>
           <span className="summary-value">{formatMoney(vat)} 원</span>
         </div>
         <div className="summary-row">
@@ -396,6 +489,10 @@ export default function IssuePage() {
           <span className="summary-value">{writeDate}</span>
         </div>
         <div className="summary-row">
+          <span className="summary-label">과세 형태 / 영수·청구</span>
+          <span className="summary-value">{taxType} / {purposeType}</span>
+        </div>
+        <div className="summary-row">
           <span className="summary-label">받는 거래처</span>
           <span className="summary-value">
             {buyer.corpName || "—"}
@@ -411,7 +508,7 @@ export default function IssuePage() {
           <span className="summary-value">{formatMoney(supplyAmount)} 원</span>
         </div>
         <div className="summary-row">
-          <span className="summary-label">세액(10%)</span>
+          <span className="summary-label">세액 ({taxType === "과세" ? "10%" : taxType})</span>
           <span className="summary-value">{formatMoney(vat)} 원</span>
         </div>
         <div className="summary-row">

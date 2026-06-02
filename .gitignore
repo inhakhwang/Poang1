@@ -14,8 +14,10 @@ dist/
 downloads/
 eggs/
 .eggs/
-lib/
-lib64/
+# (주의) 이 프로젝트는 Next.js 입니다. 아래 lib/ 는 파이썬 빌드 산출물용이라
+# 루트 전용(/lib/)으로 한정해야 합니다. 그러지 않으면 소스인 src/lib 까지 무시됩니다.
+/lib/
+/lib64/
 parts/
 sdist/
 var/

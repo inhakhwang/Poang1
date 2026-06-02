@@ -93,6 +93,12 @@ export default function SettingsPage() {
         <TextInput label="사업장 주소" value={form.addr || ""} onChange={(e) => set("addr", e.target.value)} />
         <TextInput label="업태" value={form.bizType || ""} onChange={(e) => set("bizType", e.target.value)} />
         <TextInput label="종목" value={form.bizClass || ""} onChange={(e) => set("bizClass", e.target.value)} />
+        <TextInput
+          label="담당자명 (선택)"
+          value={form.contactName || ""}
+          onChange={(e) => set("contactName", e.target.value)}
+          help="세금계산서에 표기할 담당자입니다. 비워두면 대표자명으로 들어갑니다."
+        />
         <TextInput label="전화번호" inputMode="tel" value={form.tel || ""} onChange={(e) => set("tel", e.target.value)} />
         <TextInput label="이메일" inputMode="email" value={form.email || ""} onChange={(e) => set("email", e.target.value)} />
         <Button variant="primary" size="xl" block onClick={save} className="mt-md">

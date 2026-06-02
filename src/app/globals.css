@@ -134,3 +134,98 @@ button {
   font-weight: 600;
   margin-bottom: var(--space-md);
 }
+
+/* ── 세금계산서 인쇄 서식 ── */
+.tax-doc {
+  background: #fff;
+  border: 2px solid var(--color-text);
+  border-radius: 8px;
+  padding: var(--space-lg);
+}
+.tax-doc-title {
+  text-align: center;
+  font-size: 30px;
+  font-weight: 700;
+  margin-bottom: var(--space-md);
+  letter-spacing: 8px;
+}
+.tax-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-md) var(--space-xl);
+  justify-content: space-between;
+  font-size: 18px;
+  padding: var(--space-sm) 0;
+  border-top: 1px solid var(--color-border);
+}
+.tax-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-md);
+  margin: var(--space-md) 0;
+}
+.tax-box {
+  border: 1px solid var(--color-border-strong);
+  border-radius: 6px;
+  padding: var(--space-md);
+}
+.tax-box-title {
+  font-size: 20px;
+  font-weight: 700;
+  margin-bottom: var(--space-sm);
+  padding-bottom: 6px;
+  border-bottom: 2px solid var(--color-text);
+}
+.tax-row {
+  display: flex;
+  gap: var(--space-sm);
+  padding: 6px 0;
+  font-size: 18px;
+}
+.tax-row-label {
+  flex: none;
+  width: 92px;
+  color: var(--color-text-sub);
+  font-weight: 700;
+}
+.tax-row-value {
+  flex: 1;
+  min-width: 0;
+  word-break: break-all;
+}
+.tax-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: var(--space-md);
+  font-size: 19px;
+}
+.tax-table th,
+.tax-table td {
+  border: 1px solid var(--color-border-strong);
+  padding: 12px;
+}
+.tax-table thead th {
+  background: #f1f1ea;
+}
+.tax-memo {
+  margin-top: var(--space-md);
+  font-size: 18px;
+}
+
+/* ── 인쇄 전용 규칙 ── */
+@media print {
+  .nav,
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #fff;
+  }
+  .page {
+    padding: 0;
+    max-width: none;
+  }
+  .tax-doc {
+    border: none;
+  }
+}

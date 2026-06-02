@@ -23,10 +23,14 @@ export async function POST(req) {
   const body = await req.json();
   const supplier = await getSupplier();
 
-  // ── 서버측 금액 재계산(신뢰 가능한 값) ──
+  // ── 과세형태/영수청구 (기본값) ──
+  const taxType = ["과세", "영세", "면세"].includes(body.taxType) ? body.taxType : "과세";
+  const purposeType = ["영수", "청구"].includes(body.purposeType) ? body.purposeType : "청구";
+
+  // ── 서버측 금액 재계산(신뢰 가능한 값, 과세형태 반영) ──
   const supplyAmount = parseInt(digitsOnly(body.supplyAmount) || "0", 10);
-  const vat = calcVat(supplyAmount);
-  const total = calcTotal(supplyAmount);
+  const vat = calcVat(supplyAmount, taxType);
+  const total = calcTotal(supplyAmount, taxType);
 
   // ── 필수값 검증 ──
   if (!supplier.corpNum || digitsOnly(supplier.corpNum).length !== 10) {
@@ -52,6 +56,8 @@ export async function POST(req) {
     supplier,
     buyer: body.buyer,
     writeDate: body.writeDate,
+    taxType,
+    purposeType,
     items: body.items || [],
     supplyAmount,
     vat,
@@ -80,6 +86,8 @@ export async function POST(req) {
     mgtKey: issued.mgtKey,
     issuedAt: new Date().toISOString(),
     writeDate: payload.writeDate,
+    taxType,
+    purposeType,
     buyer: payload.buyer,
     items: payload.items,
     supplyAmount,

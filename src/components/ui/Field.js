@@ -47,6 +47,42 @@ export function TextInput({ label, required, help, error, amount, className = ""
   );
 }
 
+/**
+ * 드롭다운 선택. options = [{ value, label }] 또는 문자열 배열.
+ * 라벨이 필드 위에 오고, TextInput 과 동일한 error/help 패턴을 따른다.
+ */
+export function Select({ label, required, help, error, options = [], className = "", ...rest }) {
+  const id = useId();
+  const opts = options.map((o) => (typeof o === "string" ? { value: o, label: o } : o));
+  return (
+    <div className="field">
+      <label className="field-label" htmlFor={id}>
+        {label}
+        {required && <span className="field-required" aria-hidden="true">*</span>}
+      </label>
+      <select
+        id={id}
+        className={`select ${error ? "invalid" : ""} ${className}`}
+        aria-invalid={error ? "true" : "false"}
+        {...rest}
+      >
+        {opts.map((o) => (
+          <option key={o.value} value={o.value}>
+            {o.label}
+          </option>
+        ))}
+      </select>
+      {error ? (
+        <p className="field-error" role="alert">
+          <span aria-hidden="true">⚠️</span> {error}
+        </p>
+      ) : help ? (
+        <p className="field-help">{help}</p>
+      ) : null}
+    </div>
+  );
+}
+
 export function TextArea({ label, help, error, className = "", ...rest }) {
   const id = useId();
   return (
