@@ -1,0 +1,17 @@
+{
+  "name": "poang1",
+  "version": "0.1.0",
+  "private": true,
+  "description": "아버지를 위한 간편 세금계산서 발행 앱",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "next lint"
+  },
+  "dependencies": {
+    "next": "15.1.6",
+    "react": "19.0.0",
+    "react-dom": "19.0.0"
+  }
+}
