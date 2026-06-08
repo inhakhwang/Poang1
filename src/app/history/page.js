@@ -69,6 +69,18 @@ export default function HistoryPage() {
     }
   }
 
+  async function doSendSms(inv) {
+    setBusyId(inv.id);
+    try {
+      const res = await api.post(`/api/invoices/${inv.id}/sms`, {});
+      setMsg({ type: res.ok ? "success" : "error", text: res.message });
+    } catch (e) {
+      setMsg({ type: "error", text: e.message || "문자 전송 중 문제가 발생했습니다." });
+    } finally {
+      setBusyId(null);
+    }
+  }
+
   return (
     <div className="page">
       <h1 className="page-title">발행 내역</h1>
@@ -82,6 +94,7 @@ export default function HistoryPage() {
         invoices.map((inv) => {
           const canCancel = inv.stateCode === STATE.SENT_OK;
           const canResend = inv.stateCode === STATE.SENT_OK && inv.buyer?.email;
+          const canSms = inv.stateCode === STATE.SENT_OK && inv.buyer?.tel;
           const cancelled = inv.stateCode === STATE.CANCELLED;
           return (
             <Card key={inv.id}>
@@ -128,6 +141,11 @@ export default function HistoryPage() {
                   {canResend && (
                     <Button variant="ghost" onClick={() => doResend(inv)} disabled={busyId === inv.id}>
                       ✉️ 메일 재전송
+                    </Button>
+                  )}
+                  {canSms && (
+                    <Button variant="ghost" onClick={() => doSendSms(inv)} disabled={busyId === inv.id}>
+                      💬 문자 전송
                     </Button>
                   )}
                   {canCancel && (

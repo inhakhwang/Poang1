@@ -246,6 +246,21 @@ export async function resendInvoice(mgtKey, { email } = {}) {
   return { success: true, message: `${email} 주소로 다시 보냈습니다.` };
 }
 
+/**
+ * 발행 사실 안내 문자(SMS) 전송.
+ * @param {string} mgtKey
+ * @param {{sender?: string, receiver?: string}} opts  sender=발신번호(사전등록), receiver=수신 휴대폰
+ */
+export async function sendSmsInvoice(mgtKey, { sender, receiver } = {}) {
+  if (MODE === "live") {
+    // TODO(live): Taxinvoice.sendSMS(corpNum, KeyType('SELL'), mgtKey, sender, receiver, contents, userId)
+    //   - 발신번호(sender)는 팝빌에 사전등록되어 있어야 함, 내용 90byte 제한, 건당 포인트 차감
+    throw new Error("실제 팝빌 연동(live)이 아직 구현되지 않았습니다.");
+  }
+  if (!receiver) return { success: false, message: "받는 사람 휴대폰번호가 없습니다." };
+  return { success: true, message: `${receiver} 번호로 발행 안내 문자를 보냈습니다.` };
+}
+
 export function getMode() {
   return MODE;
 }

@@ -28,6 +28,7 @@ const emptyBuyer = {
   bizType: "",
   bizClass: "",
   email: "",
+  tel: "",
 };
 
 export default function IssuePage() {
@@ -98,6 +99,7 @@ export default function IssuePage() {
       bizType: c.bizType || "",
       bizClass: c.bizClass || "",
       email: c.email || "",
+      tel: c.tel || "",
     });
     setSelectedContactId(c.id);
     setCorpState(null);
@@ -416,6 +418,14 @@ export default function IssuePage() {
           value={buyer.email}
           onChange={(e) => updateBuyer("email", e.target.value)}
           error={errors.email}
+        />
+        <TextInput
+          label="휴대폰번호 (문자 알림용, 선택)"
+          inputMode="tel"
+          placeholder="예) 010-1234-5678"
+          value={buyer.tel}
+          onChange={(e) => updateBuyer("tel", e.target.value)}
+          help="입력해 두면 발행 후 [발행 내역]에서 문자로 알릴 수 있습니다."
         />
       </Card>
 

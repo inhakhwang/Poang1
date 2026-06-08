@@ -9,7 +9,7 @@ import { TextInput } from "@/components/ui/Field";
 import { api } from "@/lib/client";
 import { digitsOnly, formatBizNo, formatMoney, isValidBizNo } from "@/lib/utils/format";
 
-const emptyForm = { corpName: "", corpNum: "", ceoName: "", email: "", addr: "" };
+const emptyForm = { corpName: "", corpNum: "", ceoName: "", email: "", tel: "", addr: "" };
 
 export default function ContactsPage() {
   const [contacts, setContacts] = useState([]);
@@ -47,6 +47,7 @@ export default function ContactsPage() {
       corpNum: c.corpNum || "",
       ceoName: c.ceoName || "",
       email: c.email || "",
+      tel: c.tel || "",
       addr: c.addr || "",
     });
     setErrors({});
@@ -118,6 +119,14 @@ export default function ContactsPage() {
           />
           <TextInput label="대표자명" value={form.ceoName} onChange={(e) => set("ceoName", e.target.value)} />
           <TextInput label="이메일" inputMode="email" value={form.email} onChange={(e) => set("email", e.target.value)} />
+          <TextInput
+            label="휴대폰번호 (문자 알림용)"
+            inputMode="tel"
+            placeholder="예) 010-1234-5678"
+            value={form.tel}
+            onChange={(e) => set("tel", e.target.value)}
+            help="저장해 두면 발행할 때 자동으로 채워지고, 발행 후 문자 알림을 보낼 수 있습니다."
+          />
           <TextInput label="주소" value={form.addr} onChange={(e) => set("addr", e.target.value)} />
           <div className="row-gap mt-md">
             <Button variant="primary" onClick={save}>저장</Button>
@@ -136,6 +145,7 @@ export default function ContactsPage() {
               <div className="list-item-sub">
                 사업자 {formatBizNo(c.corpNum)}
                 {c.ceoName ? ` · 대표 ${c.ceoName}` : ""}
+                {c.tel ? ` · 📱 ${c.tel}` : ""}
                 {c.useCount ? ` · 발행 ${c.useCount}회` : ""}
                 {c.lastSupplyAmount ? ` · 최근 ${formatMoney(c.lastSupplyAmount)}원` : ""}
               </div>
